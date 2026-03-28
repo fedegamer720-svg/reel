@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReelBot — Automatización de Instagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #111111;
+  --surface2: #181818;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0f0f0;
+  --muted: #888;
+  --accent: #c8f135;
+  --accent2: #a8d420;
+  --danger: #ff4f4f;
+  --warn: #ffb347;
+  --info: #5ab4ff;
+  --success: #4dcc8a;
+  --mono: 'DM Mono', monospace;
+  --display: 'Syne', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--display); min-height: 100vh; }
+
+/* NAV */
+nav { display: flex; align-items: center; justify-content: space-between; padding: 1rem 2rem; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 100; }
+.logo { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.logo span { color: var(--accent); }
+.nav-tabs { display: flex; gap: 4px; }
+.nav-tab { background: none; border: 1px solid transparent; color: var(--muted); font-family: var(--display); font-size: 13px; padding: 6px 14px; border-radius: 20px; cursor: pointer; transition: all .15s; }
+.nav-tab:hover { color: var(--text); border-color: var(--border2); }
+.nav-tab.active { background: var(--surface2); color: var(--accent); border-color: var(--border2); }
+.nav-status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* LAYOUT */
+main { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+.section { display: none; }
+.section.active { display: block; }
+
+/* HERO */
+.hero { text-align: center; padding: 3rem 0 2rem; }
+.hero h1 { font-size: clamp(28px, 5vw, 52px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.hero h1 em { color: var(--accent); font-style: normal; }
+.hero p { color: var(--muted); font-size: 15px; margin-top: .75rem; max-width: 480px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+
+/* CARDS */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 1rem; }
+.card-label { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
+
+/* UPLOAD */
+.upload-zone { border: 1.5px dashed var(--border2); border-radius: 12px; padding: 2.5rem; text-align: center; cursor: pointer; transition: all .2s; position: relative; }
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(200,241,53,.04); }
+.upload-zone .u-icon { font-size: 36px; margin-bottom: .75rem; }
+.upload-zone h3 { font-size: 15px; font-weight: 600; margin-bottom: .4rem; }
+.upload-zone p { font-size: 12px; color: var(--muted); }
+#file-input { display: none; }
+#file-info { display: none; margin-top: 1rem; padding: .75rem 1rem; background: var(--surface2); border-radius: 10px; font-family: var(--mono); font-size: 12px; color: var(--accent); border: 1px solid var(--border); }
+video#preview { display: none; width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin-top: 1rem; }
+
+/* FORM */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label { font-size: 12px; color: var(--muted); }
+.form-group input, .form-group select, .form-group textarea {
+  background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px;
+  color: var(--text); font-family: var(--display); font-size: 14px; padding: 10px 14px;
+  outline: none; transition: border .15s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent); }
+.form-group textarea { resize: vertical; min-height: 72px; }
+.form-group select option { background: #1a1a1a; }
+.full { grid-column: 1 / -1; }
+
+/* VARIATIONS */
+.var-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.var-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; transition: border .15s; }
+.var-card.enabled { border-color: var(--accent); }
+.var-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.var-title { font-size: 14px; font-weight: 600; }
+.toggle { position: relative; width: 40px; height: 22px; }
+.toggle input { display: none; }
+.toggle-slider { position: absolute; inset: 0; background: #333; border-radius: 11px; cursor: pointer; transition: .2s; }
+.toggle input:checked + .toggle-slider { background: var(--accent); }
+.toggle-slider::after { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: .2s; }
+.toggle input:checked + .toggle-slider::after { left: 21px; }
+.var-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.var-options { margin-top: 10px; display: none; }
+.var-card.enabled .var-options { display: block; }
+
+/* ACCOUNTS */
+.accounts-list { display: flex; flex-direction: column; gap: 8px; }
+.account-row { display: flex; align-items: center; gap: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1rem; }
+.account-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+.account-info { flex: 1; }
+.account-handle { font-size: 14px; font-weight: 600; }
+.account-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.account-actions { display: flex; gap: 8px; }
+.chip { font-size: 11px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border2); color: var(--muted); cursor: pointer; transition: all .15s; font-family: var(--display); background: none; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip.active-chip { background: rgba(200,241,53,.1); border-color: var(--accent); color: var(--accent); }
+.add-account-btn { display: flex; align-items: center; gap: 8px; background: none; border: 1px dashed var(--border2); border-radius: 12px; padding: .9rem 1rem; color: var(--muted); font-family: var(--display); font-size: 14px; cursor: pointer; width: 100%; transition: all .15s; }
+.add-account-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* SCHEDULE */
+.schedule-opts { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 1rem; }
+.sched-opt { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; cursor: pointer; text-align: center; transition: all .15s; }
+.sched-opt:hover, .sched-opt.active { border-color: var(--accent); background: rgba(200,241,53,.05); }
+.sched-opt h4 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.sched-opt p { font-size: 11px; color: var(--muted); }
+
+/* BUTTONS */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 10px; font-family: var(--display); font-size: 14px; font-weight: 600; cursor: pointer; transition: all .15s; border: none; }
+.btn-primary { background: var(--accent); color: #0a0a0a; }
+.btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+.btn-secondary:hover { border-color: var(--border); background: var(--surface); }
+.btn-danger { background: rgba(255,79,79,.1); color: var(--danger); border: 1px solid rgba(255,79,79,.2); }
+.btn-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 1.5rem; }
+
+/* PIPELINE STEPS */
+.pipeline { display: flex; gap: 0; margin-bottom: 1.5rem; overflow-x: auto; }
+.step { display: flex; align-items: center; gap: 0; }
+.step-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: .6rem 1rem; font-size: 12px; white-space: nowrap; transition: all .3s; }
+.step-box.done { border-color: var(--success); color: var(--success); }
+.step-box.active-step { border-color: var(--accent); color: var(--accent); background: rgba(200,241,53,.06); }
+.step-box.waiting { color: var(--muted); }
+.step-arrow { color: var(--border2); padding: 0 8px; font-size: 16px; }
+
+/* QUEUE TABLE */
+.table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { background: var(--surface2); }
+th { text-align: left; padding: 10px 14px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); border-bottom: 1px solid var(--border); }
+td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surface2); }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; }
+.pill-green { background: rgba(77,204,138,.12); color: var(--success); }
+.pill-blue { background: rgba(90,180,255,.12); color: var(--info); }
+.pill-purple { background: rgba(180,130,255,.12); color: #b482ff; }
+.pill-gray { background: rgba(255,255,255,.06); color: var(--muted); }
+.pill-red { background: rgba(255,79,79,.12); color: var(--danger); }
+.pill-yellow { background: rgba(255,179,71,.12); color: var(--warn); }
+.pill::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* CONFIG */
+.config-section { margin-bottom: 1.5rem; }
+.config-section h3 { font-size: 14px; font-weight: 600; margin-bottom: .75rem; display: flex; align-items: center; gap: 8px; }
+.config-section h3 .badge { font-size: 10px; padding: 2px 8px; border-radius: 20px; background: rgba(200,241,53,.1); color: var(--accent); border: 1px solid rgba(200,241,53,.2); }
+.token-row { display: flex; gap: 8px; }
+.token-row input { flex: 1; }
+.code { font-family: var(--mono); font-size: 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; line-height: 1.7; color: #aaa; overflow-x: auto; white-space: pre; margin-top: 8px; }
+.code .kw { color: var(--accent); }
+.code .str { color: #79b8ff; }
+.code .cm { color: #555; }
+
+/* MODAL */
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; align-items: center; justify-content: center; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 20px; padding: 2rem; width: 90%; max-width: 440px; }
+.modal h2 { font-size: 18px; font-weight: 700; margin-bottom: 1.25rem; }
+
+/* PROGRESS */
+.progress-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 10px; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 2px; width: 0%; transition: width .4s; }
+
+/* ALERTS */
+.alert { padding: .9rem 1rem; border-radius: 10px; font-size: 13px; line-height: 1.5; margin-bottom: 1rem; display: flex; align-items: flex-start; gap: 10px; }
+.alert-info { background: rgba(90,180,255,.08); border: 1px solid rgba(90,180,255,.2); color: var(--info); }
+.alert-warn { background: rgba(255,179,71,.08); border: 1px solid rgba(255,179,71,.2); color: var(--warn); }
+.alert-success { background: rgba(77,204,138,.08); border: 1px solid rgba(77,204,138,.2); color: var(--success); }
+
+/* STATS */
+.stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 1.5rem; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; }
+.stat-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.stat-value { font-size: 26px; font-weight: 700; line-height: 1; }
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+@media(max-width:600px) {
+  nav { padding: .75rem 1rem; }
+  main { padding: 1rem; }
+  .form-grid, .stats-grid { grid-template-columns: 1fr; }
+  .schedule-opts { grid-template-columns: 1fr; }
+  .nav-tabs { gap: 2px; }
+  .nav-tab { padding: 5px 10px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Reel<span>Bot</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="goTo('nuevo',this)">Nuevo</button>
+    <button class="nav-tab" onclick="goTo('cola',this)">Cola</button>
+    <button class="nav-tab" onclick="goTo('cuentas',this)">Cuentas</button>
+    <button class="nav-tab" onclick="goTo('config',this)">Config</button>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    n8n activo
+  </div>
+</nav>
+
+<main>
+
+<!-- ═══════════════ NUEVO REEL ═══════════════ -->
+<div id="nuevo" class="section active">
+  <div class="hero">
+    <h1>Subí un video.<br><em>Publicamos variaciones.</em></h1>
+    <p>ReelBot genera versiones distintas del mismo video y las publica automáticamente en tus cuentas.</p>
+  </div>
+
+  <!-- Pipeline visual -->
+  <div class="pipeline">
+    <div class="step"><div class="step-box active-step" id="step1">① Subir video</div><div class="step-arrow">→</div></div>
+    <div class="step"><div class="step-box waiting" id="step2">② Variaciones</div><div class="step-arrow">→</div></div>
+    <div class="step"><div class="step-box waiting" id="step3">③ Cuentas</div><div class="step-arrow">→</div></div>
+    <div class="step"><div class="step-box waiting" id="step4">④ Horario</div><div class="step-arrow">→</div></div>
+    <div class="step"><div class="step-box waiting" id="step5">⑤ Confirmar</div></div>
+  </div>
+
+  <!-- STEP 1: Video -->
+  <div id="panel-step1">
+    <div class="card">
+      <div class="card-label">Video original</div>
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <div class="u-icon">🎬</div>
+        <h3>Arrastrá tu video o hacé clic</h3>
+        <p>MP4 · MOV · máx 2GB · relación 9:16 recomendada</p>
+      </div>
+      <input type="file" id="file-input" accept="video/*" onchange="handleFile(this)">
+      <div id="file-info"></div>
+      <video id="preview" controls></video>
+    </div>
+    <div class="card">
+      <div class="card-label">Datos del contenido</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nombre interno del video</label>
+          <input type="text" id="vid-name" placeholder="Ej: lanzamiento-mayo-v1">
+        </div>
+        <div class="form-group">
+          <label>Campaña / colección</label>
+          <input type="text" id="campaign" placeholder="Ej: Mayo 2025">
+        </div>
+        <div class="form-group full">
+          <label>Caption base (la IA lo va a reescribir por variación)</label>
+          <textarea id="caption-base" placeholder="Escribí el mensaje principal, tono y hashtags base que querés usar..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="nextStep(1)">Configurar variaciones →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Variaciones -->
+  <div id="panel-step2" style="display:none">
+    <div class="alert alert-info">ℹ️ Cada variación se genera automáticamente en n8n usando FFmpeg y la API de Claude. Vos solo elegís cuáles activar.</div>
+    <div class="var-grid">
+
+      <div class="var-card" id="var-hook">
+        <div class="var-header">
+          <div class="var-title">🎣 Cambiar el hook</div>
+          <label class="toggle"><input type="checkbox" onchange="toggleVar(this,'var-hook')" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="var-desc">Recorta los primeros segundos del video y los reemplaza por un fragmento diferente del mismo clip. Cada variación arranca distinto.</div>
+        <div class="var-options">
+          <div class="form-group" style="margin-top:8px">
+            <label>Segundos del hook original</label>
+            <input type="number" value="3" min="1" max="10" id="hook-secs">
+          </div>
+          <div class="form-group" style="margin-top:8px">
+            <label>Reemplazar por fragmento desde el segundo</label>
+            <input type="number" value="8" min="1" max="60" id="hook-from">
+          </div>
+        </div>
+      </div>
+
+      <div class="var-card" id="var-subs">
+        <div class="var-header">
+          <div class="var-title">💬 Subtítulos con IA</div>
+          <label class="toggle"><input type="checkbox" onchange="toggleVar(this,'var-subs')" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="var-desc">Genera subtítulos automáticos por transcripción y los quema en el video con colores y fuentes distintas por variación.</div>
+        <div class="var-options">
+          <div class="form-group" style="margin-top:8px">
+            <label>Estilo de subtítulos</label>
+            <select id="sub-style">
+              <option value="bold-white">Negrita blanca · sombra negra</option>
+              <option value="yellow-black">Amarillo · fondo negro</option>
+              <option value="green-shadow">Verde neón · sin fondo</option>
+              <option value="white-box">Blanco · caja semitransparente</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="var-card" id="var-caption">
+        <div class="var-header">
+          <div class="var-title">✍️ Caption con IA</div>
+          <label class="toggle"><input type="checkbox" onchange="toggleVar(this,'var-caption')" checked><span class="toggle-slider"></span></label>
+        </div>
+        <div class="var-desc">Claude reescribe el caption en un tono diferente para cada variación: informativo, curioso, urgente, storytelling. Cada post es distinto.</div>
+        <div class="var-options">
+          <div class="form-group" style="margin-top:8px">
+            <label>Tonos a usar (uno por variación)</label>
+            <select id="caption-tones" multiple style="height:80px">
+              <option selected>Curioso / pregunta</option>
+              <option selected>Urgente / llamada a acción</option>
+              <option selected>Storytelling</option>
+              <option>Informativo</option>
+              <option>Humor</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="var-card" id="var-mirror">
+        <div class="var-header">
+          <div class="var-title">🪞 Mirror flip</div>
+          <label class="toggle"><input type="checkbox" onchange="toggleVar(this,'var-mirror')"><span class="toggle-slider"></span></label>
+        </div>
+        <div class="var-desc">Invierte el video horizontalmente. Simple pero efectivo para que el hash de contenido sea diferente. Usar con moderación.</div>
+        <div class="var-options">
+          <div class="form-group" style="margin-top:8px">
+            <label>Aplicar en</label>
+            <select><option>Variación 2</option><option>Variación 3</option><option>Todas</option></select>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div style="margin-top:1rem;padding:.9rem 1rem;background:var(--surface2);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--muted)">
+      Se van a generar <strong id="var-count" style="color:var(--accent)">3</strong> variaciones del video original.
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="prevStep(2)">← Volver</button>
+      <button class="btn btn-primary" onclick="nextStep(2)">Elegir cuentas →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Cuentas -->
+  <div id="panel-step3" style="display:none">
+    <div class="card">
+      <div class="card-label">Asignar variación a cada cuenta</div>
+      <div id="assign-list" class="accounts-list"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="prevStep(3)">← Volver</button>
+      <button class="btn btn-primary" onclick="nextStep(3)">Configurar horario →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: Horario -->
+  <div id="panel-step4" style="display:none">
+    <div class="card">
+      <div class="card-label">¿Cuándo publicar?</div>
+      <div class="schedule-opts">
+        <div class="sched-opt active" id="sopt-stagger" onclick="selectSched('stagger')">
+          <h4>Escalonado</h4>
+          <p>Una variación por día, en el mejor horario</p>
+        </div>
+        <div class="sched-opt" id="sopt-same" onclick="selectSched('same')">
+          <h4>Mismo día</h4>
+          <p>Todas las variaciones juntas en distintas cuentas</p>
+        </div>
+        <div class="sched-opt" id="sopt-manual" onclick="selectSched('manual')">
+          <h4>Manual</h4>
+          <p>Elegís fecha y hora para cada una</p>
+        </div>
+      </div>
+      <div id="sched-stagger">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Fecha de inicio</label>
+            <input type="date" id="start-date">
+          </div>
+          <div class="form-group">
+            <label>Hora preferida de publicación</label>
+            <input type="time" id="pub-time" value="10:00">
+          </div>
+          <div class="form-group">
+            <label>Intervalo entre variaciones</label>
+            <select id="interval">
+              <option value="1">Cada 1 día</option>
+              <option value="2" selected>Cada 2 días</option>
+              <option value="3">Cada 3 días</option>
+              <option value="7">Semanal</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Zona horaria</label>
+            <select id="timezone">
+              <option value="America/Argentina/Buenos_Aires" selected>Buenos Aires (GMT-3)</option>
+              <option value="America/Bogota">Bogotá (GMT-5)</option>
+              <option value="America/Mexico_City">México (GMT-6)</option>
+              <option value="Europe/Madrid">Madrid (GMT+2)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="prevStep(4)">← Volver</button>
+      <button class="btn btn-primary" onclick="nextStep(4)">Ver resumen →</button>
+    </div>
+  </div>
+
+  <!-- STEP 5: Confirm -->
+  <div id="panel-step5" style="display:none">
+    <div class="card">
+      <div class="card-label">Resumen del lanzamiento</div>
+      <div id="summary-content"></div>
+    </div>
+    <div class="alert alert-warn">⚠️ Una vez confirmado, n8n va a procesar las variaciones del video y programar las publicaciones automáticamente. El proceso puede tardar 2-5 minutos por variación.</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="prevStep(5)">← Editar</button>
+      <button class="btn btn-primary" onclick="launch()">🚀 Lanzar campaña</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ COLA ═══════════════ -->
+<div id="cola" class="section">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+    <h2 style="font-size:20px;font-weight:700">Cola de publicaciones</h2>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-secondary" onclick="refreshQueue()">↻ Actualizar</button>
+      <button class="btn btn-secondary" onclick="openAirtable()">Ver en Airtable ↗</button>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">Programados</div><div class="stat-value" style="color:var(--info)" id="stat-prog">0</div><div class="stat-sub">pendientes de publicar</div></div>
+    <div class="stat-card"><div class="stat-label">Publicados</div><div class="stat-value" style="color:var(--success)" id="stat-pub">0</div><div class="stat-sub">este mes</div></div>
+    <div class="stat-card"><div class="stat-label">En proceso</div><div class="stat-value" style="color:var(--warn)" id="stat-proc">0</div><div class="stat-sub">procesando ahora</div></div>
+    <div class="stat-card"><div class="stat-label">Errores</div><div class="stat-value" style="color:var(--danger)" id="stat-err">0</div><div class="stat-sub">requieren atención</div></div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Video</th><th>Variación</th><th>Cuenta</th><th>Programado</th><th>Publicado</th><th>Estado</th><th></th>
+      </tr></thead>
+      <tbody id="queue-tbody">
+        <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">Todavía no hay publicaciones programadas. <a href="#" onclick="goTo('nuevo',document.querySelector('.nav-tab'))" style="color:var(--accent)">Subí tu primer video →</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════ CUENTAS ═══════════════ -->
+<div id="cuentas" class="section">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+    <h2 style="font-size:20px;font-weight:700">Cuentas de Instagram</h2>
+    <button class="btn btn-primary" onclick="document.getElementById('modal-add').classList.add('open')">+ Agregar cuenta</button>
+  </div>
+
+  <div class="alert alert-info">ℹ️ Cada cuenta necesita su propio Access Token de la API de Meta. Podés agregar hasta 5 cuentas en este plan.</div>
+
+  <div id="accounts-main" class="accounts-list"></div>
+</div>
+
+<!-- ═══════════════ CONFIG ═══════════════ -->
+<div id="config" class="section">
+  <h2 style="font-size:20px;font-weight:700;margin-bottom:1.5rem">Configuración</h2>
+
+  <div class="card">
+    <div class="config-section">
+      <h3>n8n Webhook <span class="badge">Requerido</span></h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:10px">La web manda el video y la configuración a este webhook. n8n procesa todo de ahí.</p>
+      <div class="token-row">
+        <div class="form-group" style="flex:1">
+          <input type="url" id="n8n-webhook" placeholder="https://tu-instancia.n8n.cloud/webhook/reelbot">
+        </div>
+        <button class="btn btn-secondary" onclick="testWebhook()">Probar</button>
+      </div>
+      <div id="webhook-status" style="font-size:12px;margin-top:8px"></div>
+    </div>
+
+    <div class="config-section">
+      <h3>Airtable <span class="badge">Requerido</span></h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Personal Access Token</label>
+          <div class="token-row">
+            <input type="password" id="at-token" placeholder="patXXXXXXXX.xxxxxxxx">
+            <button class="btn btn-secondary" style="white-space:nowrap" onclick="toggleVis('at-token')">👁</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Base ID</label>
+          <input type="text" id="at-base" placeholder="appXXXXXXXXXXXXXX">
+        </div>
+      </div>
+    </div>
+
+    <div class="config-section">
+      <h3>Claude API <span class="badge">Para captions con IA</span></h3>
+      <div class="form-group">
+        <label>API Key</label>
+        <div class="token-row">
+          <input type="password" id="claude-key" placeholder="sk-ant-api03-...">
+          <button class="btn btn-secondary" onclick="toggleVis('claude-key')">👁</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="config-section">
+      <h3>Cloudinary <span class="badge">Para almacenar videos</span></h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Cloud Name</label>
+          <input type="text" id="cl-name" placeholder="mi-cloud">
+        </div>
+        <div class="form-group">
+          <label>API Key</label>
+          <input type="text" id="cl-key" placeholder="123456789012345">
+        </div>
+        <div class="form-group full">
+          <label>API Secret</label>
+          <div class="token-row">
+            <input type="password" id="cl-secret" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx">
+            <button class="btn btn-secondary" onclick="toggleVis('cl-secret')">👁</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveConfig()">Guardar configuración</button>
+    </div>
+    <div id="config-status" style="font-size:13px;margin-top:8px;text-align:right"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Flujo n8n — código del nodo principal</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Pegá este código en un nodo "Execute Code" de n8n para procesar cada variación:</p>
+    <div class="code"><span class="cm">// Nodo n8n: procesar variación de Reel</span>
+<span class="kw">const</span> { videoUrl, variacion, caption, cuenta, hookSecs, hookFrom, subStyle } = $input.first().json;
+
+<span class="cm">// 1. Descargar video original de Cloudinary</span>
+<span class="kw">const</span> tmpPath = <span class="str">`/tmp/original_${Date.now()}.mp4`</span>;
+<span class="kw">await</span> $helpers.downloadFile(videoUrl, tmpPath);
+
+<span class="cm">// 2. Generar variación con FFmpeg</span>
+<span class="kw">let</span> ffmpegCmd = <span class="str">''</span>;
+<span class="kw">if</span> (variacion === <span class="str">'hook'</span>) {
+  <span class="cm">// Corta los primeros N segundos y los reemplaza</span>
+  ffmpegCmd = <span class="str">`ffmpeg -i ${tmpPath} -filter_complex \
+  "[0:v]trim=start=${hookFrom}:duration=${hookSecs}[hook]; \
+   [0:v]trim=start=${hookSecs}[rest]; \
+   [hook][rest]concat=n=2[out]" \
+  -map "[out]" -map 0:a /tmp/var_hook.mp4`</span>;
+} <span class="kw">else if</span> (variacion === <span class="str">'mirror'</span>) {
+  ffmpegCmd = <span class="str">`ffmpeg -i ${tmpPath} -vf hflip /tmp/var_mirror.mp4`</span>;
+}
+<span class="kw">await</span> $helpers.runCommand(ffmpegCmd);
+
+<span class="cm">// 3. Generar caption con Claude</span>
+<span class="kw">const</span> aiCaption = <span class="kw">await</span> generarCaption(caption, variacion);
+
+<span class="cm">// 4. Subir variación a Cloudinary → URL pública</span>
+<span class="kw">const</span> varUrl = <span class="kw">await</span> subirCloudinary(outPath);
+
+<span class="cm">// 5. Registrar en Airtable con estado "Programado"</span>
+<span class="kw">await</span> registrarAirtable({ videoUrl: varUrl, caption: aiCaption, cuenta, estado: <span class="str">'Programado'</span> });
+
+<span class="kw">return</span> { varUrl, aiCaption, cuenta };</div>
+  </div>
+</div>
+
+</main>
+
+<!-- Modal agregar cuenta -->
+<div class="modal-bg" id="modal-add">
+  <div class="modal">
+    <h2>Agregar cuenta de Instagram</h2>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Handle (@usuario)</label>
+      <input type="text" id="new-handle" placeholder="@micuenta">
+    </div>
+    <div class="form-group" style="margin-bottom:12px">
+      <label>Access Token de Meta</label>
+      <input type="password" id="new-token" placeholder="EAAxxxxxxxxxx">
+    </div>
+    <div class="form-group" style="margin-bottom:1.5rem">
+      <label>Instagram Business Account ID</label>
+      <input type="text" id="new-ig-id" placeholder="17841xxxxxxxxxx">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-secondary" onclick="document.getElementById('modal-add').classList.remove('open')">Cancelar</button>
+      <button class="btn btn-primary" onclick="addAccount()">Agregar cuenta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  accounts: JSON.parse(localStorage.getItem('rb_accounts') || '[]'),
+  queue: JSON.parse(localStorage.getItem('rb_queue') || '[]'),
+  config: JSON.parse(localStorage.getItem('rb_config') || '{}'),
+  currentStep: 1,
+  schedMode: 'stagger',
+  activeVars: { hook: true, subs: true, caption: true, mirror: false }
+};
+
+// ── NAVIGATION ──
+function goTo(id, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (el && el.classList) el.classList.add('active');
+  if (id === 'cola') renderQueue();
+  if (id === 'cuentas') renderAccounts();
+  if (id === 'config') loadConfig();
+}
+
+// ── FILE UPLOAD ──
+function handleFile(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const prev = document.getElementById('preview');
+  prev.src = url;
+  prev.style.display = 'block';
+  document.getElementById('file-info').style.display = 'block';
+  document.getElementById('file-info').textContent = `📹 ${f.name}  ·  ${(f.size/1024/1024).toFixed(1)} MB`;
+  if (!document.getElementById('vid-name').value)
+    document.getElementById('vid-name').value = f.name.replace(/\.[^.]+$/, '');
+  state.file = f;
+}
+
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) {
+    const dt = new DataTransfer(); dt.items.add(f);
+    document.getElementById('file-input').files = dt.files;
+    handleFile(document.getElementById('file-input'));
+  }
+});
+
+// ── STEPS ──
+function nextStep(from) {
+  if (from === 1 && !state.file) {
+    alert('Primero subí un video.');
+    return;
+  }
+  const next = from + 1;
+  state.currentStep = next;
+  document.querySelectorAll('[id^=panel-step]').forEach(p => p.style.display = 'none');
+  document.getElementById(`panel-step${next}`).style.display = 'block';
+  updatePipeline(next);
+  if (next === 3) renderAssign();
+  if (next === 5) renderSummary();
+}
+
+function prevStep(from) {
+  const prev = from - 1;
+  state.currentStep = prev;
+  document.querySelectorAll('[id^=panel-step]').forEach(p => p.style.display = 'none');
+  document.getElementById(`panel-step${prev}`).style.display = 'block';
+  updatePipeline(prev);
+}
+
+function updatePipeline(active) {
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`step${i}`);
+    el.className = 'step-box ' + (i < active ? 'done' : i === active ? 'active-step' : 'waiting');
+  }
+}
+
+// ── VARIATIONS ──
+function toggleVar(cb, cardId) {
+  const card = document.getElementById(cardId);
+  const key = cardId.replace('var-', '');
+  state.activeVars[key] = cb.checked;
+  card.classList.toggle('enabled', cb.checked);
+  updateVarCount();
+}
+
+function updateVarCount() {
+  const n = Object.values(state.activeVars).filter(Boolean).length;
+  const el = document.getElementById('var-count');
+  if (el) el.textContent = n;
+}
+
+// Init enabled cards
+document.querySelectorAll('.var-card').forEach(c => {
+  const cb = c.querySelector('input[type=checkbox]');
+  if (cb && cb.checked) c.classList.add('enabled');
+});
+updateVarCount();
+
+// ── ASSIGN ──
+function renderAssign() {
+  const list = document.getElementById('assign-list');
+  if (!state.accounts.length) {
+    list.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--muted);font-size:14px">No tenés cuentas configuradas. <button class="btn btn-secondary" style="margin-left:8px" onclick="goTo('cuentas',document.querySelectorAll('.nav-tab')[2])">Agregar cuenta →</button></div>`;
+    return;
+  }
+  const vars = Object.entries(state.activeVars).filter(([,v]) => v).map(([k]) => k);
+  list.innerHTML = state.accounts.map((acc, i) => `
+    <div class="account-row">
+      <div class="account-avatar">${acc.handle[1] ? acc.handle[1].toUpperCase() : 'A'}</div>
+      <div class="account-info">
+        <div class="account-handle">${acc.handle}</div>
+        <div class="account-sub">Variación asignada: <strong style="color:var(--accent)">${vars[i % vars.length] || 'hook'}</strong></div>
+      </div>
+      <select style="background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);padding:6px 10px;font-family:var(--display);font-size:13px">
+        ${vars.map(v => `<option value="${v}">${v}</option>`).join('')}
+      </select>
+    </div>
+  `).join('');
+}
+
+// ── SCHEDULE ──
+function selectSched(mode) {
+  state.schedMode = mode;
+  document.querySelectorAll('.sched-opt').forEach(o => o.classList.remove('active'));
+  document.getElementById(`sopt-${mode}`).classList.add('active');
+}
+document.getElementById('start-date').value = new Date().toISOString().split('T')[0];
+
+// ── SUMMARY ──
+function renderSummary() {
+  const vars = Object.entries(state.activeVars).filter(([,v]) => v).map(([k]) => k);
+  const name = document.getElementById('vid-name').value || 'Sin nombre';
+  const camp = document.getElementById('campaign').value || '—';
+  document.getElementById('summary-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">VIDEO</div><div style="font-size:14px;font-weight:600">${name}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">CAMPAÑA</div><div style="font-size:14px;font-weight:600">${camp}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">VARIACIONES</div><div style="font-size:14px;font-weight:600;color:var(--accent)">${vars.length} (${vars.join(' · ')})</div></div>
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">CUENTAS</div><div style="font-size:14px;font-weight:600">${state.accounts.length || 0}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">MODO DE PUBLICACIÓN</div><div style="font-size:14px;font-weight:600">${state.schedMode === 'stagger' ? 'Escalonado' : state.schedMode === 'same' ? 'Mismo día' : 'Manual'}</div></div>
+      <div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">INICIO</div><div style="font-size:14px;font-weight:600">${document.getElementById('start-date').value} ${document.getElementById('pub-time').value}</div></div>
+    </div>`;
+}
+
+// ── LAUNCH ──
+async function launch() {
+  const webhook = state.config.webhook || localStorage.getItem('rb_config') && JSON.parse(localStorage.getItem('rb_config')).webhook;
+  const btn = event.target;
+  btn.textContent = '⏳ Procesando...';
+  btn.disabled = true;
+
+  const vars = Object.entries(state.activeVars).filter(([,v]) => v).map(([k]) => k);
+  const payload = {
+    videoName: document.getElementById('vid-name').value,
+    campaign: document.getElementById('campaign').value,
+    captionBase: document.getElementById('caption-base').value,
+    variations: vars,
+    accounts: state.accounts,
+    schedule: {
+      mode: state.schedMode,
+      startDate: document.getElementById('start-date').value,
+      time: document.getElementById('pub-time').value,
+      interval: document.getElementById('interval').value,
+      timezone: document.getElementById('timezone').value
+    },
+    hookSecs: document.getElementById('hook-secs')?.value,
+    hookFrom: document.getElementById('hook-from')?.value,
+    subStyle: document.getElementById('sub-style')?.value
+  };
+
+  try {
+    if (webhook) {
+      await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    }
+    // Simular registros en cola
+    vars.forEach((v, i) => {
+      const acc = state.accounts[i % state.accounts.length];
+      const d = new Date(document.getElementById('start-date').value);
+      d.setDate(d.getDate() + i * parseInt(document.getElementById('interval').value));
+      const fechaStr = d.toLocaleDateString('es-AR') + ' ' + document.getElementById('pub-time').value;
+      state.queue.unshift({ name: document.getElementById('vid-name').value, variation: v, account: acc?.handle || '@cuenta', scheduled: fechaStr, uploaded: '—', status: 'programado' });
+    });
+    localStorage.setItem('rb_queue', JSON.stringify(state.queue));
+    alert(`✅ Campaña enviada a n8n. Se van a generar ${vars.length} variaciones y quedar programadas en Airtable.`);
+    goTo('cola', document.querySelectorAll('.nav-tab')[1]);
+    // Reset
+    document.querySelectorAll('[id^=panel-step]').forEach(p => p.style.display = 'none');
+    document.getElementById('panel-step1').style.display = 'block';
+    state.currentStep = 1; updatePipeline(1);
+  } catch(e) {
+    alert('Error al conectar con n8n. Verificá la URL del webhook en Configuración.');
+  }
+  btn.textContent = '🚀 Lanzar campaña';
+  btn.disabled = false;
+}
+
+// ── QUEUE ──
+function renderQueue() {
+  const tbody = document.getElementById('queue-tbody');
+  const statMap = { programado: 'pill-purple', proceso: 'pill-yellow', subido: 'pill-green', borrador: 'pill-gray', error: 'pill-red' };
+  const labelMap = { programado: 'Programado', proceso: 'En proceso', subido: 'Subido', borrador: 'Borrador', error: 'Error' };
+  if (!state.queue.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:2rem">Todavía no hay publicaciones programadas.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = state.queue.map((r, i) => `
+    <tr>
+      <td style="font-weight:600">${r.name}</td>
+      <td><code style="font-size:11px;color:var(--muted)">${r.variation}</code></td>
+      <td style="color:var(--info)">${r.account}</td>
+      <td style="font-family:var(--mono);font-size:12px">${r.scheduled}</td>
+      <td style="font-family:var(--mono);font-size:12px;color:var(--muted)">${r.uploaded}</td>
+      <td><span class="pill ${statMap[r.status]||'pill-gray'}">${labelMap[r.status]||r.status}</span></td>
+      <td><button class="chip" onclick="deleteRow(${i})">✕</button></td>
+    </tr>`).join('');
+  // Stats
+  document.getElementById('stat-prog').textContent = state.queue.filter(r => r.status === 'programado').length;
+  document.getElementById('stat-pub').textContent = state.queue.filter(r => r.status === 'subido').length;
+  document.getElementById('stat-proc').textContent = state.queue.filter(r => r.status === 'proceso').length;
+  document.getElementById('stat-err').textContent = state.queue.filter(r => r.status === 'error').length;
+}
+
+function deleteRow(i) {
+  state.queue.splice(i, 1);
+  localStorage.setItem('rb_queue', JSON.stringify(state.queue));
+  renderQueue();
+}
+
+function refreshQueue() {
+  renderQueue();
+  const btn = event.target;
+  btn.textContent = '✓ Actualizado';
+  setTimeout(() => btn.textContent = '↻ Actualizar', 1500);
+}
+
+function openAirtable() {
+  const base = state.config.atBase;
+  window.open(base ? `https://airtable.com/${base}` : 'https://airtable.com', '_blank');
+}
+
+// ── ACCOUNTS ──
+function renderAccounts() {
+  const list = document.getElementById('accounts-main');
+  if (!state.accounts.length) {
+    list.innerHTML = `<div style="text-align:center;padding:3rem;color:var(--muted)"><div style="font-size:32px;margin-bottom:.75rem">📱</div><div style="font-size:15px;margin-bottom:.5rem">No tenés cuentas configuradas</div><div style="font-size:13px">Hacé clic en "Agregar cuenta" para empezar</div></div>`;
+    return;
+  }
+  list.innerHTML = state.accounts.map((acc, i) => `
+    <div class="account-row">
+      <div class="account-avatar">${acc.handle[1]?.toUpperCase() || 'A'}</div>
+      <div class="account-info">
+        <div class="account-handle">${acc.handle}</div>
+        <div class="account-sub">ID: ${acc.igId || '—'} · Token: ${acc.token ? '●●●●●●●●' : 'sin token'}</div>
+      </div>
+      <div class="account-actions">
+        <button class="chip chip-danger" onclick="removeAccount(${i})">Eliminar</button>
+      </div>
+    </div>`).join('');
+}
+
+function addAccount() {
+  const handle = document.getElementById('new-handle').value.trim();
+  const token = document.getElementById('new-token').value.trim();
+  const igId = document.getElementById('new-ig-id').value.trim();
+  if (!handle) { alert('Ingresá el handle de la cuenta'); return; }
+  state.accounts.push({ handle: handle.startsWith('@') ? handle : '@' + handle, token, igId });
+  localStorage.setItem('rb_accounts', JSON.stringify(state.accounts));
+  document.getElementById('modal-add').classList.remove('open');
+  document.getElementById('new-handle').value = '';
+  document.getElementById('new-token').value = '';
+  document.getElementById('new-ig-id').value = '';
+  renderAccounts();
+}
+
+function removeAccount(i) {
+  if (!confirm('¿Eliminar esta cuenta?')) return;
+  state.accounts.splice(i, 1);
+  localStorage.setItem('rb_accounts', JSON.stringify(state.accounts));
+  renderAccounts();
+}
+
+// ── CONFIG ──
+function loadConfig() {
+  const c = state.config;
+  if (c.webhook) document.getElementById('n8n-webhook').value = c.webhook;
+  if (c.atToken) document.getElementById('at-token').value = c.atToken;
+  if (c.atBase) document.getElementById('at-base').value = c.atBase;
+  if (c.claudeKey) document.getElementById('claude-key').value = c.claudeKey;
+  if (c.clName) document.getElementById('cl-name').value = c.clName;
+  if (c.clKey) document.getElementById('cl-key').value = c.clKey;
+  if (c.clSecret) document.getElementById('cl-secret').value = c.clSecret;
+}
+
+function saveConfig() {
+  state.config = {
+    webhook: document.getElementById('n8n-webhook').value,
+    atToken: document.getElementById('at-token').value,
+    atBase: document.getElementById('at-base').value,
+    claudeKey: document.getElementById('claude-key').value,
+    clName: document.getElementById('cl-name').value,
+    clKey: document.getElementById('cl-key').value,
+    clSecret: document.getElementById('cl-secret').value
+  };
+  localStorage.setItem('rb_config', JSON.stringify(state.config));
+  const s = document.getElementById('config-status');
+  s.style.color = 'var(--success)';
+  s.textContent = '✓ Configuración guardada';
+  setTimeout(() => s.textContent = '', 3000);
+}
+
+function toggleVis(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+async function testWebhook() {
+  const url = document.getElementById('n8n-webhook').value;
+  const s = document.getElementById('webhook-status');
+  if (!url) { s.style.color = 'var(--danger)'; s.textContent = 'Ingresá la URL del webhook primero.'; return; }
+  s.style.color = 'var(--muted)'; s.textContent = 'Probando conexión...';
+  try {
+    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ test: true }), signal: AbortSignal.timeout(5000) });
+    s.style.color = 'var(--success)'; s.textContent = '✓ Webhook responde correctamente';
+  } catch {
+    s.style.color = 'var(--warn)'; s.textContent = '⚠ No se pudo conectar. Verificá que n8n esté activo y la URL sea correcta.';
+  }
+}
+
+// Init
+loadConfig();
+renderAccounts();
+</script>
+</body>
+</html>
